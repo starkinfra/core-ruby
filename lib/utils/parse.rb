@@ -68,13 +68,11 @@ module StarkCore
           timeout: timeout,
           refresh: refresh,
           **query
-        ).first
+        ).fetch(0)
       end
 
       def self.get_public_key_pems(sdk_version:, host:, api_version:, user:, language:, timeout:, refresh: false, **query)
-        public_keys = StarkCore::Utils::Cache.starkbank_public_keys
-        return public_keys unless (public_keys.nil? || refresh)
-        # A key set in Cache.starkbank_public_key by a caller (pre-warmed or pinned) is still honored.
+        # Only the newest key is cached: an older key is trusted only while a fresh /public-key still lists it.
         public_key = StarkCore::Utils::Cache.starkbank_public_key
         return [public_key] unless (public_key.nil? || refresh)
 
@@ -91,8 +89,7 @@ module StarkCore
           raiseException: true
         ).json['publicKeys']
         public_keys = pems.map { |pem| EllipticCurve::PublicKey.fromPem(pem['content']) }
-        StarkCore::Utils::Cache.starkbank_public_keys = public_keys
-        StarkCore::Utils::Cache.starkbank_public_key = public_keys.first
+        StarkCore::Utils::Cache.starkbank_public_key = public_keys.first unless public_keys.empty?
         return public_keys
       end
     end

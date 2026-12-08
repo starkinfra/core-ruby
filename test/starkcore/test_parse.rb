@@ -18,11 +18,9 @@ describe 'StarkCore::Utils::Parse.verify' do
   let(:signature) { EllipticCurve::Ecdsa.sign(CONTENT, private_keys[1]).toBase64 }
 
   before do
-    StarkCore::Utils::Cache.starkbank_public_keys = nil
     StarkCore::Utils::Cache.starkbank_public_key = nil
   end
   after do
-    StarkCore::Utils::Cache.starkbank_public_keys = nil
     StarkCore::Utils::Cache.starkbank_public_key = nil
   end
 
@@ -66,13 +64,37 @@ describe 'StarkCore::Utils::Parse.verify' do
     expect(sent[0].path).must_equal('/v2/public-key?limit=10')
   end
 
-  it 'refetches a stale cached list and caches the new one' do
-    StarkCore::Utils::Cache.starkbank_public_keys = [EllipticCurve::PrivateKey.new.publicKey]
+  it 'refetches a stale cached key and caches the newest one' do
+    StarkCore::Utils::Cache.starkbank_public_key = EllipticCurve::PrivateKey.new.publicKey
     result, sent = verify(private_keys) { reply_body(private_keys) }
 
     expect(result).must_equal(CONTENT)
     expect(sent.length).must_equal(1)
-    expect(StarkCore::Utils::Cache.starkbank_public_keys.map(&:toPem)).must_equal(private_keys.map { |key| key.publicKey.toPem })
+    expect(StarkCore::Utils::Cache.starkbank_public_key.toPem).must_equal(private_keys[0].publicKey.toPem)
+  end
+
+  it 'rejects an older key once the API no longer lists it' do
+    verify(private_keys) { reply_body(private_keys) }
+
+    expect do
+      verify(private_keys) { reply_body([private_keys[0]]) }
+    end.must_raise(StarkCore::Error::InvalidSignatureError)
+  end
+
+  it 'checks an older key against a fresh list every time' do
+    verify(private_keys) { reply_body(private_keys) }
+    _, sent = verify(private_keys) { reply_body(private_keys) }
+
+    expect(sent.length).must_equal(1)
+  end
+
+  it 'keeps the cached key when the API returns no keys' do
+    StarkCore::Utils::Cache.starkbank_public_key = private_keys[0].publicKey
+    expect do
+      verify(private_keys) { reply_body([]) }
+    end.must_raise(StarkCore::Error::InvalidSignatureError)
+
+    expect(StarkCore::Utils::Cache.starkbank_public_key.toPem).must_equal(private_keys[0].publicKey.toPem)
   end
 
   it 'raises the same error when no key matches' do
@@ -107,6 +129,16 @@ describe 'StarkCore::Utils::Parse.verify' do
   it 'uses a key set in the single key cache' do
     StarkCore::Utils::Cache.starkbank_public_key = private_keys[1].publicKey
     result, sent = verify(private_keys) { reply_body(private_keys) }
+
+    expect(result).must_equal(CONTENT)
+    expect(sent.length).must_equal(0)
+  end
+
+  it 'uses a key pinned after a fetch' do
+    newest = private_keys[0]
+    verify(private_keys) { reply_body(private_keys) }
+    StarkCore::Utils::Cache.starkbank_public_key = private_keys[1].publicKey
+    result, sent = verify(private_keys) { reply_body([newest]) }
 
     expect(result).must_equal(CONTENT)
     expect(sent.length).must_equal(0)
