@@ -17,8 +17,14 @@ describe 'StarkCore::Utils::Parse.verify' do
   let(:private_keys) { [EllipticCurve::PrivateKey.new, EllipticCurve::PrivateKey.new, EllipticCurve::PrivateKey.new] }
   let(:signature) { EllipticCurve::Ecdsa.sign(CONTENT, private_keys[1]).toBase64 }
 
-  before { StarkCore::Utils::Cache.starkbank_public_keys = nil }
-  after { StarkCore::Utils::Cache.starkbank_public_keys = nil }
+  before do
+    StarkCore::Utils::Cache.starkbank_public_keys = nil
+    StarkCore::Utils::Cache.starkbank_public_key = nil
+  end
+  after do
+    StarkCore::Utils::Cache.starkbank_public_keys = nil
+    StarkCore::Utils::Cache.starkbank_public_key = nil
+  end
 
   def reply_body(keys)
     { 'publicKeys' => keys.map { |key| { 'content' => key.publicKey.toPem } } }.to_json
@@ -90,5 +96,19 @@ describe 'StarkCore::Utils::Parse.verify' do
     expect do
       verify(private_keys) { reply_body([]) }
     end.must_raise(StarkCore::Error::InvalidSignatureError)
+  end
+
+  it 'also fills the single key cache with the newest key' do
+    verify(private_keys) { reply_body(private_keys) }
+
+    expect(StarkCore::Utils::Cache.starkbank_public_key.toPem).must_equal(private_keys[0].publicKey.toPem)
+  end
+
+  it 'uses a key set in the single key cache' do
+    StarkCore::Utils::Cache.starkbank_public_key = private_keys[1].publicKey
+    result, sent = verify(private_keys) { reply_body(private_keys) }
+
+    expect(result).must_equal(CONTENT)
+    expect(sent.length).must_equal(0)
   end
 end

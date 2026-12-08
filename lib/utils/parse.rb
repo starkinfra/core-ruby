@@ -58,13 +58,25 @@ module StarkCore
         return public_keys.any? { |public_key| EllipticCurve::Ecdsa.verify(content, signature, public_key) }
       end
 
-      def self.get_public_key_pem(**args)
-        return get_public_key_pems(**args).first
+      def self.get_public_key_pem(sdk_version:, host:, api_version:, user:, language:, timeout:, refresh: false, **query)
+        return get_public_key_pems(
+          sdk_version: sdk_version,
+          host: host,
+          api_version: api_version,
+          user: user,
+          language: language,
+          timeout: timeout,
+          refresh: refresh,
+          **query
+        ).first
       end
 
       def self.get_public_key_pems(sdk_version:, host:, api_version:, user:, language:, timeout:, refresh: false, **query)
         public_keys = StarkCore::Utils::Cache.starkbank_public_keys
         return public_keys unless (public_keys.nil? || refresh)
+        # A key set in Cache.starkbank_public_key by a caller (pre-warmed or pinned) is still honored.
+        public_key = StarkCore::Utils::Cache.starkbank_public_key
+        return [public_key] unless (public_key.nil? || refresh)
 
         pems = StarkCore::Utils::Rest.get_raw(
           sdk_version: sdk_version,
@@ -80,6 +92,7 @@ module StarkCore
         ).json['publicKeys']
         public_keys = pems.map { |pem| EllipticCurve::PublicKey.fromPem(pem['content']) }
         StarkCore::Utils::Cache.starkbank_public_keys = public_keys
+        StarkCore::Utils::Cache.starkbank_public_key = public_keys.first
         return public_keys
       end
     end
