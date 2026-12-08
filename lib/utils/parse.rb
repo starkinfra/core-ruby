@@ -46,7 +46,7 @@ module StarkCore
 
       def self.verify_signature(content:, signature:, sdk_version:, host:, api_version:,
                                 user:, language:, timeout:, refresh: false)
-        public_key = get_public_key_pem(
+        public_keys = get_public_key_pems(
           sdk_version: sdk_version,
           host: host,
           api_version: api_version,
@@ -55,14 +55,18 @@ module StarkCore
           timeout: timeout,
           refresh: refresh
         )
-        return EllipticCurve::Ecdsa.verify(content, signature, public_key)
+        return public_keys.any? { |public_key| EllipticCurve::Ecdsa.verify(content, signature, public_key) }
       end
 
-      def self.get_public_key_pem(sdk_version:, host:, api_version:, user:, language:, timeout:, refresh: false, **query)
-        public_key = StarkCore::Utils::Cache.starkbank_public_key
-        return public_key unless (public_key.nil? || refresh)
+      def self.get_public_key_pem(**args)
+        return get_public_key_pems(**args).first
+      end
 
-        pem = StarkCore::Utils::Rest.get_raw(
+      def self.get_public_key_pems(sdk_version:, host:, api_version:, user:, language:, timeout:, refresh: false, **query)
+        public_keys = StarkCore::Utils::Cache.starkbank_public_keys
+        return public_keys unless (public_keys.nil? || refresh)
+
+        pems = StarkCore::Utils::Rest.get_raw(
           sdk_version: sdk_version,
           host: host,
           api_version: api_version,
@@ -70,13 +74,13 @@ module StarkCore
           user: user,
           language: language,
           timeout: timeout,
-          query: {"limit": 1},
+          query: {"limit": 10},
           prefix: nil,
           raiseException: true
-        ).json['publicKeys'][0]['content']
-        public_key = EllipticCurve::PublicKey.fromPem(pem)
-        StarkCore::Utils::Cache.starkbank_public_key = public_key
-        return public_key
+        ).json['publicKeys']
+        public_keys = pems.map { |pem| EllipticCurve::PublicKey.fromPem(pem['content']) }
+        StarkCore::Utils::Cache.starkbank_public_keys = public_keys
+        return public_keys
       end
     end
   end
