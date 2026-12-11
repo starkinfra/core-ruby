@@ -13,6 +13,15 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+### Changed
+- signature verification tries the cached Stark public key first, without any request; when it does not match, it fetches up to 10 keys once (limit=10) and tries them in order. Only the first usable key is cached, so a key the API stopped listing keeps being accepted until a verification fails and the list is fetched again. An empty list, or a list with no usable key, clears the cached key.
+- `get_public_key_pem` returns the first usable key: on an empty list it raises IndexError instead of NoMethodError, a list without a usable key also clears the cached key, and on refresh it parses up to 10 keys before returning the first
+
+### Fixed
+- signature verification skips Stark public keys that cannot be read or belong to another curve, instead of failing; if no listed key matches, it raises InvalidSignatureError
+- signature verification raises UnknownError when the public-key response is not JSON or has no list of publicKeys, and keeps the cached key on request errors
+- an empty, truncated or malformed signature (including DER whose r and s are not integers) raises InvalidSignatureError without any request
+- a signature with extra bytes at the end, an extra element or non-canonical integers is rejected as invalid before any request
 
 ## [0.5.0] - 2026-11-24
 ### Added
