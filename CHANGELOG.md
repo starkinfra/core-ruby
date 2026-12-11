@@ -13,6 +13,8 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-11
 ### Changed
 - signature verification tries the cached Stark public key first, without any request; when it does not match, it fetches up to 10 keys once (limit=10) and tries them in order. Only the first usable key is cached, so a key the API stopped listing keeps being accepted until a verification fails and the list is fetched again. An empty list, or a list with no usable key, clears the cached key.
 - `get_public_key_pem` returns the first usable key: on an empty list it raises IndexError instead of NoMethodError, a list without a usable key also clears the cached key, and on refresh it parses up to 10 keys before returning the first
