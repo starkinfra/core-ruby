@@ -13,6 +13,8 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+
+## [0.7.0] - 2026-12-18
 ### Changed
 - starkbank-ecdsa to v3.0.0
 
