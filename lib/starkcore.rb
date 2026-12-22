@@ -1,3 +1,4 @@
+require_relative "user/api_client"
 require_relative "user/organization"
 require_relative "user/project"
 require_relative "user/user"
